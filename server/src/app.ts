@@ -3,6 +3,7 @@ import cookieParser from 'cookie-parser';
 import { pool } from './db/pool.js';
 import { authRouter } from './routes/auth.js';
 import { eventsRouter } from './routes/events.js';
+import { bookingsRouter } from './routes/bookings.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 export const app = express();
@@ -21,5 +22,6 @@ app.get('/api/health', async (_req, res) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api/events', eventsRouter);
+app.use('/api/bookings', bookingsRouter);
 
 app.use(errorHandler);

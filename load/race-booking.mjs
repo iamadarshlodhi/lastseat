@@ -1,0 +1,99 @@
+import crypto from 'node:crypto';
+import path from 'node:path';
+
+try {
+  process.loadEnvFile(path.resolve(import.meta.dirname, '../server/.env'));
+} catch {
+  // Ignore if variables are already provided by the environment
+}
+
+const PORT = process.env.PORT;
+if (!PORT) {
+  throw new Error('PORT is not set in server/.env');
+}
+
+const BASE_URL = `http://localhost:${PORT}`;
+const CONCURRENCY = 50;
+const EVENT_ID = 1;
+const SEAT_ID = 1;
+
+async function createTestUser(runId, index) {
+  const email = `race-${runId}-${index}@test.local`;
+  const password = crypto.randomBytes(16).toString('hex');
+
+  const res = await fetch(`${BASE_URL}/api/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Signup failed for user ${index}: ${res.status}`);
+  }
+
+  const rawCookie = res.headers.get('set-cookie');
+  if (!rawCookie) {
+    throw new Error('No set-cookie header returned');
+  }
+
+  const { user } = await res.json();
+  return {
+    userId: user.id,
+    cookie: rawCookie.split(';')[0],
+  };
+}
+
+async function run() {
+  const runId = crypto.randomUUID().slice(0, 8);
+  console.log(`Creating ${CONCURRENCY} ephemeral test users on ${BASE_URL}...`);
+
+  // Create users in batches of 10 so argon2 hashing doesn't spike CPU right before the race
+  const users = [];
+  for (let i = 0; i < CONCURRENCY; i += 10) {
+    const batch = Array.from({ length: Math.min(10, CONCURRENCY - i) }, (_, j) =>
+      createTestUser(runId, i + j + 1),
+    );
+    users.push(...(await Promise.all(batch)));
+  }
+
+  console.log(
+    `Firing ${CONCURRENCY} parallel requests from ${users.length} distinct users for event ${EVENT_ID}, seat ${SEAT_ID}...\n`,
+  );
+
+  const requests = users.map((u) =>
+    fetch(`${BASE_URL}/api/bookings`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Cookie: u.cookie,
+      },
+      body: JSON.stringify({ eventId: EVENT_ID, seatId: SEAT_ID }),
+    }).then(async (res) => ({
+      userId: u.userId,
+      status: res.status,
+      body: await res.json(),
+    })),
+  );
+
+  const results = await Promise.all(requests);
+
+  const counts = {};
+  for (const r of results) {
+    counts[r.status] = (counts[r.status] || 0) + 1;
+  }
+
+  console.log('Status code summary:', counts);
+  const created = results.filter((r) => r.status === 201);
+  console.log(`Total 201 Created responses: ${created.length}`);
+  if (created.length > 0) {
+    console.log(
+      'Created bookings:',
+      created.map((r) => r.body.booking),
+    );
+  }
+}
+
+run().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
