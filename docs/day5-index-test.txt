@@ -1,0 +1,10 @@
+﻿docker : ERROR:  duplicate key value violates unique constraint 
+"bookings_one_confirmed_per_seat"
+At line:1 char:20
++ ... n q($sql) { docker compose exec -T postgres psql -U lastseat -d lasts ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (ERROR:  duplica...irmed_per_seat": 
+   String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+DETAIL:  Key (seat_id)=(2) already exists.

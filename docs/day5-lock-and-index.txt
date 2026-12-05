@@ -1,0 +1,16 @@
+﻿Creating 50 ephemeral test users on http://localhost:3000...
+Firing 50 parallel requests from 50 distinct users for event 1, seat 1...
+
+Status code summary: { '201': 1, '409': 49 }
+By response: { '409 Seat is already booked': 49, '201 created': 1 }
+Total 201 Created responses: 1
+Created bookings: [
+  {
+    id: '1',
+    user_id: '5',
+    event_id: '1',
+    seat_id: '1',
+    status: 'confirmed',
+    created_at: '2026-12-05T08:52:41.770Z'
+  }
+]

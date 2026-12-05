@@ -17,6 +17,22 @@ const CONCURRENCY = 50;
 const EVENT_ID = 1;
 const SEAT_ID = 1;
 
+// Abort early if the seat is already taken, so a stale database can't make
+// the test pass with zero successful bookings.
+async function assertSeatAvailable() {
+  const res = await fetch(`${BASE_URL}/api/events/${EVENT_ID}/seats`);
+  if (!res.ok) {
+    throw new Error(`Could not load seats for event ${EVENT_ID}: ${res.status}`);
+  }
+  const { seats } = await res.json();
+  const seat = seats.find((s) => String(s.id) === String(SEAT_ID));
+  if (!seat || seat.status !== 'available') {
+    throw new Error(
+      `Seat ${SEAT_ID} is not available. Run: npm run seed -- --reset`,
+    );
+  }
+}
+
 async function createTestUser(runId, index) {
   const email = `race-${runId}-${index}@test.local`;
   const password = crypto.randomBytes(16).toString('hex');
@@ -44,6 +60,8 @@ async function createTestUser(runId, index) {
 }
 
 async function run() {
+  await assertSeatAvailable();
+
   const runId = crypto.randomUUID().slice(0, 8);
   console.log(`Creating ${CONCURRENCY} ephemeral test users on ${BASE_URL}...`);
 
@@ -82,7 +100,16 @@ async function run() {
     counts[r.status] = (counts[r.status] || 0) + 1;
   }
 
+  // Which mechanism rejected the losers: the lock ("Seat is already booked")
+  // or the unique index ("Resource already exists")?
+  const byMessage = {};
+  for (const r of results) {
+    const key = `${r.status} ${r.body.error ?? 'created'}`;
+    byMessage[key] = (byMessage[key] || 0) + 1;
+  }
+
   console.log('Status code summary:', counts);
+  console.log('By response:', byMessage);
   const created = results.filter((r) => r.status === 201);
   console.log(`Total 201 Created responses: ${created.length}`);
   if (created.length > 0) {
