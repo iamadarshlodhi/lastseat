@@ -1,0 +1,8 @@
+﻿20 seats available. Expecting 20 x 201 and 30 x 409.
+Creating 50 ephemeral test users on http://localhost:3000...
+Firing 50 parallel "book any seat" requests...
+
+By response: { '201 created': 20, '409 No seats available': 30 }
+Total 201 Created responses: 20
+Distinct seats booked: 20
+PASS

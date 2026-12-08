@@ -16,6 +16,8 @@ const BASE_URL = `http://localhost:${PORT}`;
 const CONCURRENCY = 50;
 const EVENT_ID = 1;
 const SEAT_ID = 1;
+// Optional route suffix, e.g. node race-booking.mjs /conditional
+const ENDPOINT = process.argv[2] ?? '';
 
 // Abort early if the seat is already taken, so a stale database can't make
 // the test pass with zero successful bookings.
@@ -79,7 +81,7 @@ async function run() {
   );
 
   const requests = users.map((u) =>
-    fetch(`${BASE_URL}/api/bookings`, {
+    fetch(`${BASE_URL}/api/bookings${ENDPOINT}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
