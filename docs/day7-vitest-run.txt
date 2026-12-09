@@ -1,0 +1,21 @@
+﻿
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mE:/Real Projects/LastSeat/lastseat/server[39m
+
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings on one seat[2m > [22mlets exactly one of 100 concurrent requests book it[33m 591[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings/conditional on one seat[2m > [22mlets exactly one of 100 concurrent requests book it[33m 401[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings/any[2m > [22mgives 50 concurrent users 50 distinct seats[32m 238[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings/any[2m > [22mreturns 409 once seats run out (20 seats, 50 users)[32m 163[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings returns 401 without a cookie[32m 22[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/conditional returns 401 without a cookie[32m 20[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/any returns 401 without a cookie[32m 22[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings returns 404 for an unknown seat[32m 26[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/conditional returns 404 for an unknown seat[32m 27[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings returns 400 for a bad body[32m 26[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/conditional returns 400 for a bad body[32m 24[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/any returns 400 for a bad body[32m 27[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+[2m      Tests [22m [1m[32m12 passed[39m[22m[90m (12)[39m
+[2m   Start at [22m 11:30:15
+[2m   Duration [22m 2.97s[2m (tests 60%, import 31%, setup 5%, transform 3%, worker 1%)[22m
+

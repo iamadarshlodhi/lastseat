@@ -1,0 +1,11 @@
+﻿Vitest, 100 concurrent users on one seat, test database lastseat_test, 10 consecutive runs
+Run 1 : exit code 0 | Tests  12 passed (12)
+Run 2 : exit code 0 | Tests  12 passed (12)
+Run 3 : exit code 0 | Tests  12 passed (12)
+Run 4 : exit code 0 | Tests  12 passed (12)
+Run 5 : exit code 0 | Tests  12 passed (12)
+Run 6 : exit code 0 | Tests  12 passed (12)
+Run 7 : exit code 0 | Tests  12 passed (12)
+Run 8 : exit code 0 | Tests  12 passed (12)
+Run 9 : exit code 0 | Tests  12 passed (12)
+Run 10 : exit code 0 | Tests  12 passed (12)
