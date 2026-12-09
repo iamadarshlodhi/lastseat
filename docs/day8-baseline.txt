@@ -1,0 +1,67 @@
+﻿=== QUERY 1: User Bookings History ===
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=16517.72..16520.05 rows=20 width=50) (actual time=30.341..32.563 rows=20.00 loops=1)
+   Buffers: shared hit=922 read=9462
+   ->  Gather Merge  (cost=16517.72..16540.66 rows=197 width=50) (actual time=30.338..32.556 rows=20.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=922 read=9462
+         ->  Sort  (cost=15517.69..15517.90 rows=82 width=50) (actual time=26.433..26.436 rows=16.00 loops=3)
+               Sort Key: created_at DESC
+               Sort Method: top-N heapsort  Memory: 29kB
+               Buffers: shared hit=922 read=9462
+               Worker 0:  Sort Method: top-N heapsort  Memory: 29kB
+               Worker 1:  Sort Method: top-N heapsort  Memory: 29kB
+               ->  Parallel Seq Scan on bookings  (cost=0.00..15515.51 rows=82 width=50) (actual time=0.579..26.283 rows=78.33 loops=3)
+                     Filter: (user_id = 42)
+                     Rows Removed by Filter: 333202
+                     Buffers: shared hit=846 read=9462
+ Planning:
+   Buffers: shared hit=112
+ Planning Time: 0.535 ms
+ Execution Time: 32.637 ms
+(20 rows)
+
+=== QUERY 2: Event Sold Count ===
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Finalize Aggregate  (cost=17572.53..17572.54 rows=1 width=8) (actual time=37.585..39.674 rows=1.00 loops=1)
+   Buffers: shared hit=1128 read=9180
+   ->  Gather  (cost=17572.32..17572.53 rows=2 width=8) (actual time=37.281..39.660 rows=3.00 loops=1)
+         Workers Planned: 2
+         Workers Launched: 2
+         Buffers: shared hit=1128 read=9180
+         ->  Partial Aggregate  (cost=16572.32..16572.33 rows=1 width=8) (actual time=32.715..32.716 rows=1.00 loops=3)
+               Buffers: shared hit=1128 read=9180
+               ->  Parallel Seq Scan on bookings  (cost=0.00..16557.01 rows=6122 width=0) (actual time=20.574..32.237 rows=5000.00 loops=3)
+                     Filter: ((event_id = 1) AND (status = 'confirmed'::text))
+                     Rows Removed by Filter: 328281
+                     Buffers: shared hit=1128 read=9180
+ Planning:
+   Buffers: shared hit=93
+ Planning Time: 0.590 ms
+ Execution Time: 39.807 ms
+(16 rows)
+
+=== QUERY 3: Event Seat Map ===
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=9523.90..9586.53 rows=25050 width=23) (actual time=14.189..15.766 rows=25000.00 loops=1)
+   Sort Key: id
+   Sort Method: quicksort  Memory: 1820kB
+   Buffers: shared hit=530
+   ->  Bitmap Heap Scan on seats  (cost=1026.56..7693.68 rows=25050 width=23) (actual time=1.459..5.407 rows=25000.00 loops=1)
+         Recheck Cond: (event_id = 1)
+         Heap Blocks: exact=321
+         Buffers: shared hit=527
+         ->  Bitmap Index Scan on seats_event_id_label_key  (cost=0.00..1020.30 rows=25050 width=0) (actual time=1.393..1.394 rows=25000.00 loops=1)
+               Index Cond: (event_id = 1)
+               Index Searches: 1
+               Buffers: shared hit=206
+ Planning:
+   Buffers: shared hit=113
+ Planning Time: 0.491 ms
+ Execution Time: 17.422 ms
+(16 rows)
+
