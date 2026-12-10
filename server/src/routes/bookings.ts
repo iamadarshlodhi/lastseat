@@ -16,6 +16,12 @@ const bookAnySeatSchema = z.object({
   eventId: z.number().int().positive(),
 });
 
+const listBookingsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+const bookingIdParamSchema = z.coerce.number().int().positive();
+
 function isSeatTakenError(err: unknown): boolean {
   return (
     (err as { constraint?: string }).constraint ===
@@ -197,3 +203,150 @@ bookingsRouter.post(
     }
   },
 );
+
+// Day 10 (1/3): list the logged-in user's bookings newest-first
+// Uses composite index bookings_user_created_idx (user_id, created_at DESC)
+bookingsRouter.get('/', requireAuth, async (req, res, next) => {
+  try {
+    const parsedQuery = listBookingsQuerySchema.safeParse(req.query);
+    if (!parsedQuery.success) {
+      res.status(400).json({
+        error: 'Invalid query parameters',
+        details: parsedQuery.error.flatten(),
+      });
+      return;
+    }
+
+    const { limit } = parsedQuery.data;
+
+    const { rows } = await pool.query(
+      `SELECT
+         b.id,
+         b.status,
+         b.created_at,
+         e.id AS event_id,
+         e.name AS event_name,
+         e.venue,
+         e.starts_at,
+         s.id AS seat_id,
+         s.label AS seat_label
+       FROM bookings b
+       JOIN events e ON e.id = b.event_id
+       JOIN seats s ON s.id = b.seat_id
+       WHERE b.user_id = $1
+       ORDER BY b.created_at DESC
+       LIMIT $2`,
+      [req.user!.id, limit],
+    );
+
+    res.status(200).json({ bookings: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Day 10 (2/3): get a single booking belonging to the logged-in user
+bookingsRouter.get('/:id', requireAuth, async (req, res, next) => {
+  try {
+    const parsedId = bookingIdParamSchema.safeParse(req.params.id);
+    if (!parsedId.success) {
+      res.status(400).json({ error: 'Invalid booking id' });
+      return;
+    }
+
+    const { rows } = await pool.query(
+      `SELECT
+         b.id,
+         b.status,
+         b.created_at,
+         e.id AS event_id,
+         e.name AS event_name,
+         e.venue,
+         e.starts_at,
+         s.id AS seat_id,
+         s.label AS seat_label
+       FROM bookings b
+       JOIN events e ON e.id = b.event_id
+       JOIN seats s ON s.id = b.seat_id
+       WHERE b.id = $1 AND b.user_id = $2`,
+      [parsedId.data, req.user!.id],
+    );
+
+    if (rows.length === 0) {
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+
+    res.status(200).json({ booking: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Day 10 (3/3): atomically cancel a confirmed booking and release its seat
+bookingsRouter.post('/:id/cancel', requireAuth, async (req, res, next) => {
+  const parsedId = bookingIdParamSchema.safeParse(req.params.id);
+  if (!parsedId.success) {
+    res.status(400).json({ error: 'Invalid booking id' });
+    return;
+  }
+
+  let client: PoolClient | undefined;
+
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+
+    const bookingResult = await client.query<{
+      id: string;
+      user_id: string;
+      event_id: string;
+      seat_id: string;
+      status: string;
+    }>(
+      `SELECT id, user_id, event_id, seat_id, status
+       FROM bookings
+       WHERE id = $1
+       FOR UPDATE`,
+      [parsedId.data],
+    );
+
+    const booking = bookingResult.rows[0];
+    if (!booking || String(booking.user_id) !== String(req.user!.id)) {
+      await client.query('ROLLBACK');
+      res.status(404).json({ error: 'Booking not found' });
+      return;
+    }
+
+    if (booking.status !== 'confirmed') {
+      await client.query('ROLLBACK');
+      res.status(409).json({ error: 'Booking is already cancelled' });
+      return;
+    }
+
+    const { rows } = await client.query(
+      `UPDATE bookings
+       SET status = 'cancelled'
+       WHERE id = $1
+       RETURNING id, user_id, event_id, seat_id, status, created_at`,
+      [parsedId.data],
+    );
+
+    await client.query(
+      `UPDATE seats
+       SET status = 'available'
+       WHERE id = $1`,
+      [booking.seat_id],
+    );
+
+    await client.query('COMMIT');
+    res.status(200).json({ booking: rows[0] });
+  } catch (err) {
+    if (client) {
+      await client.query('ROLLBACK').catch(() => {});
+    }
+    next(err);
+  } finally {
+    client?.release();
+  }
+});
