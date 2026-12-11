@@ -34,7 +34,11 @@ describe('POST /api/bookings: one holder submits 100 times at once', () => {
     const rejected = responses.filter((r) => r.status === 409);
     expect(created).toHaveLength(1);
     expect(rejected).toHaveLength(CONCURRENCY - 1);
-    expect(rejected.every((r) => r.body.error === 'Seat is already booked')).toBe(true);
+    expect(
+      rejected.every((r) =>
+        ['Seat is already booked', 'Hold expired or missing'].includes(r.body.error),
+      ),
+    ).toBe(true);
 
     const { rows } = await pool.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM bookings WHERE seat_id = $1 AND status = 'confirmed'",

@@ -32,6 +32,16 @@ export function errorHandler(
     return;
   }
 
+  // Redis unreachable or too slow: tell the client holds are unavailable.
+  const message = err instanceof Error ? err.message : '';
+  if (
+    (err as { name?: string }).name === 'MaxRetriesPerRequestError' ||
+    /Command timed out|Connection is closed|ECONNREFUSED|ETIMEDOUT/.test(message)
+  ) {
+    res.status(503).json({ error: 'Holds temporarily unavailable' });
+    return;
+  }
+
   console.error(err);
   res.status(500).json({ error: 'Internal server error' });
 }

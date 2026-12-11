@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { redis } from '../redis/client.js';
-import { holdKey, holdTtlSeconds } from '../redis/holds.js';
+import { holdKey, holdTtlSeconds, releaseHoldIfOwner } from '../redis/holds.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 
@@ -11,6 +11,11 @@ export const holdsRouter = Router({ mergeParams: true });
 
 const eventParamsSchema = z.object({
   eventId: z.string().regex(/^\d+$/, 'Event ID must be a positive integer'),
+});
+
+const holdParamsSchema = z.object({
+  eventId: z.string().regex(/^\d+$/, 'Event ID must be a positive integer'),
+  seatId: z.string().regex(/^\d+$/, 'Seat ID must be a positive integer'),
 });
 
 const createHoldsSchema = z.object({
@@ -92,6 +97,33 @@ holdsRouter.post(
       if (created.length > 0) {
         await redis.del(...created).catch(() => {});
       }
+      next(err);
+    }
+  },
+);
+
+// DELETE /api/events/:eventId/holds/:seatId
+// Release my own hold. Idempotent: releasing a hold that is already gone is fine.
+holdsRouter.delete(
+  '/:seatId',
+  requireAuth,
+  validateParams(holdParamsSchema),
+  async (req, res, next) => {
+    try {
+      const result = await releaseHoldIfOwner(
+        String(req.params.eventId),
+        String(req.params.seatId),
+        String(req.user!.id),
+      );
+
+      if (result === -1) {
+        res.status(409).json({ error: 'Seat is held by someone else' });
+        return;
+      }
+
+      // 1 = released now, 0 = nothing to release: both mean "no hold of mine remains"
+      res.status(204).end();
+    } catch (err) {
       next(err);
     }
   },

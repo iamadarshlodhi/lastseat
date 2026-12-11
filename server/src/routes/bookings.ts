@@ -5,7 +5,7 @@ import { pool } from '../db/pool.js';
 import { validateBody } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
 import { redis } from '../redis/client.js';
-import { holdKey } from '../redis/holds.js';
+import { holdKey, releaseHoldIfOwner } from '../redis/holds.js';
 
 export const bookingsRouter = Router();
 
@@ -32,26 +32,43 @@ function isSeatTakenError(err: unknown): boolean {
 }
 
 // Approach 1: lock the seat row, then check, then update.
+// Day 11/12: the caller must hold the seat, and the hold is released afterwards.
 bookingsRouter.post(
   '/',
   requireAuth,
   validateBody(createBookingSchema),
   async (req, res, next) => {
     const { eventId, seatId } = req.body as z.infer<typeof createBookingSchema>;
+    const userId = req.user!.id;
     let client: PoolClient | undefined;
 
     try {
-      // The seat must be held by this user. Checking before pool.connect()
-      // means a rejected request never takes a database connection.
-      const owner = await redis.get(holdKey(eventId, seatId));
+      // Check the hold BEFORE pool.connect(): a rejected request never takes a
+      // database connection. One round trip reads the owner and the time left.
+      const key = holdKey(eventId, seatId);
+      const results = await redis.multi().get(key).pttl(key).exec();
+
+      const failed = results?.find(([err]) => err);
+      if (!results || failed) {
+        throw failed?.[0] ?? new Error('Connection is closed');
+      }
+
+      const owner = (results[0][1] ?? null) as string | null;
+      const pttl = results[1][1] as number;
+
       if (owner === null) {
         res.status(409).json({ error: 'Hold expired or missing' });
         return;
       }
-      if (owner !== req.user!.id) {
+      if (owner !== userId) {
         res.status(409).json({ error: 'Seat is held by someone else' });
         return;
       }
+      if (pttl < 1000) {
+        res.status(409).json({ error: 'Hold is about to expire' });
+        return;
+      }
+
       client = await pool.connect();
       await client.query('BEGIN');
 
@@ -81,10 +98,15 @@ bookingsRouter.post(
         `INSERT INTO bookings (user_id, event_id, seat_id)
          VALUES ($1, $2, $3)
          RETURNING id, user_id, event_id, seat_id, status, created_at`,
-        [req.user!.id, eventId, seatId],
+        [userId, eventId, seatId],
       );
 
       await client.query('COMMIT');
+
+      // Best effort: the booking already succeeded, so a Redis hiccup here must
+      // not fail the request. If this fails, the hold's TTL cleans it up anyway.
+      await releaseHoldIfOwner(eventId, seatId, userId).catch(() => {});
+
       res.status(201).json({ booking: rows[0] });
     } catch (err) {
       if (client) {

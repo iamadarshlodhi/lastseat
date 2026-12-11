@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { validateParams } from '../middleware/validate.js';
+import { redis } from '../redis/client.js';
+import { holdKey } from '../redis/holds.js';
 
 export const eventsRouter = Router();
 
@@ -67,7 +69,12 @@ eventsRouter.get(
         return;
       }
 
-      const { rows } = await pool.query(
+      const { rows } = await pool.query<{
+        id: string;
+        event_id: string;
+        label: string;
+        status: string;
+      }>(
         `SELECT id, event_id, label, status
          FROM seats
          WHERE event_id = $1
@@ -75,7 +82,26 @@ eventsRouter.get(
         [req.params.id],
       );
 
-      res.json({ seats: rows });
+      // Overlay holds with ONE MGET for the whole event. Redis trouble must not
+      // break the seat map, so on any error we fall back to database statuses.
+      // Never expose who holds a seat: only the status changes.
+      let seats = rows;
+      try {
+        const eventId = Number(req.params.id); // '01' and '1' must give the same key
+        const keys = rows.map((s) => holdKey(eventId, s.id));
+        if (keys.length > 0) {
+          const owners = await redis.mget(keys);
+          seats = rows.map((s, i) =>
+            s.status === 'available' && owners[i] !== null
+              ? { ...s, status: 'held' }
+              : s,
+          );
+        }
+      } catch {
+        // fall back to database statuses
+      }
+
+      res.json({ seats });
     } catch (err) {
       next(err);
     }
