@@ -85,6 +85,39 @@ describe('Day 10: booking history and atomic cancellation', () => {
     });
   });
 
+  it('breaks created_at ties deterministically using id DESC', async () => {
+    const alice = await signupUser('alice-tie@example.com');
+    const { eventId, seats } = await seedEventWithSeats(2);
+
+    const b1 = await request(app)
+      .post('/api/bookings')
+      .set('Cookie', alice.cookie)
+      .send({ eventId, seatId: seats[0].id })
+      .expect(201);
+
+    const b2 = await request(app)
+      .post('/api/bookings')
+      .set('Cookie', alice.cookie)
+      .send({ eventId, seatId: seats[1].id })
+      .expect(201);
+
+    await pool.query(
+      `UPDATE bookings
+       SET created_at = '2026-01-01T00:00:00Z'
+       WHERE id IN ($1, $2)`,
+      [b1.body.booking.id, b2.body.booking.id],
+    );
+
+    const listRes = await request(app)
+      .get('/api/bookings')
+      .set('Cookie', alice.cookie)
+      .expect(200);
+
+    expect(
+      listRes.body.bookings.map((b: { id: string }) => String(b.id)),
+    ).toEqual([String(b2.body.booking.id), String(b1.body.booking.id)]);
+  });
+
   it('returns 200 for booking owner, 404 for another user, and 400 for invalid id', async () => {
     const alice = await signupUser('alice-detail@example.com');
     const bob = await signupUser('bob-detail@example.com');
@@ -161,6 +194,41 @@ describe('Day 10: booking history and atomic cancellation', () => {
       .expect(201);
 
     expect(rebookRes.body.booking.status).toBe('confirmed');
+  });
+
+  it('returns 404 when another user tries to cancel and leaves the booking confirmed', async () => {
+    const alice = await signupUser('alice-owned-cancel@example.com');
+    const bob = await signupUser('bob-intruder-cancel@example.com');
+    const { eventId, seats } = await seedEventWithSeats(1);
+
+    const created = await request(app)
+      .post('/api/bookings')
+      .set('Cookie', alice.cookie)
+      .send({ eventId, seatId: seats[0].id })
+      .expect(201);
+
+    const bookingId = created.body.booking.id;
+
+    // Bob attempts to cancel Alice's booking
+    await request(app)
+      .post(`/api/bookings/${bookingId}/cancel`)
+      .set('Cookie', bob.cookie)
+      .expect(404);
+
+    // Alice's booking is still confirmed
+    const detailRes = await request(app)
+      .get(`/api/bookings/${bookingId}`)
+      .set('Cookie', alice.cookie)
+      .expect(200);
+
+    expect(detailRes.body.booking.status).toBe('confirmed');
+
+    // ...and the seat was not released
+    const seatRow = await pool.query<{ status: string }>(
+      'SELECT status FROM seats WHERE id = $1',
+      [seats[0].id],
+    );
+    expect(seatRow.rows[0].status).toBe('booked');
   });
 
   it('serializes concurrent double-cancel requests to one 200 and one 409', async () => {

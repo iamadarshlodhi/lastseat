@@ -234,7 +234,7 @@ bookingsRouter.get('/', requireAuth, async (req, res, next) => {
        JOIN events e ON e.id = b.event_id
        JOIN seats s ON s.id = b.seat_id
        WHERE b.user_id = $1
-       ORDER BY b.created_at DESC
+       ORDER BY b.created_at DESC, b.id DESC
        LIMIT $2`,
       [req.user!.id, limit],
     );
@@ -297,6 +297,7 @@ bookingsRouter.post('/:id/cancel', requireAuth, async (req, res, next) => {
     client = await pool.connect();
     await client.query('BEGIN');
 
+    // Scope the lock to the caller: a row owned by someone else is never locked.
     const bookingResult = await client.query<{
       id: string;
       user_id: string;
@@ -306,13 +307,13 @@ bookingsRouter.post('/:id/cancel', requireAuth, async (req, res, next) => {
     }>(
       `SELECT id, user_id, event_id, seat_id, status
        FROM bookings
-       WHERE id = $1
+       WHERE id = $1 AND user_id = $2
        FOR UPDATE`,
-      [parsedId.data],
+      [parsedId.data, req.user!.id],
     );
 
     const booking = bookingResult.rows[0];
-    if (!booking || String(booking.user_id) !== String(req.user!.id)) {
+    if (!booking) {
       await client.query('ROLLBACK');
       res.status(404).json({ error: 'Booking not found' });
       return;
