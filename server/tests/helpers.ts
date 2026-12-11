@@ -1,12 +1,13 @@
 import jwt from 'jsonwebtoken';
 import { pool } from '../src/db/pool';
+import { redis } from '../src/redis/client';
 
 // Wipes everything and creates one event with `seatCount` seats (ids 1..n).
 export async function resetDatabase(seatCount = 500): Promise<{ eventId: number }> {
   await pool.query(
     'TRUNCATE bookings, seats, events, users RESTART IDENTITY CASCADE',
   );
-
+  await redis.flushdb();
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO events (name, venue, starts_at, sale_opens_at, total_seats)
      VALUES ('Test Event', 'Test Hall', now() + interval '30 days',

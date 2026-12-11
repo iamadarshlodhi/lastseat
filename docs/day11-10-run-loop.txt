@@ -1,0 +1,11 @@
+﻿Day 11: holds and booking-requires-hold tests, test db lastseat_test, Redis db 1, 10 consecutive runs
+Run 1 : exit code 0 | Tests  36 passed (36)
+Run 2 : exit code 0 | Tests  36 passed (36)
+Run 3 : exit code 0 | Tests  36 passed (36)
+Run 4 : exit code 0 | Tests  36 passed (36)
+Run 5 : exit code 0 | Tests  36 passed (36)
+Run 6 : exit code 0 | Tests  36 passed (36)
+Run 7 : exit code 0 | Tests  36 passed (36)
+Run 8 : exit code 0 | Tests  36 passed (36)
+Run 9 : exit code 0 | Tests  36 passed (36)
+Run 10 : exit code 0 | Tests  36 passed (36)

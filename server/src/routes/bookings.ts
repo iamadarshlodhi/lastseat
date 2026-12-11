@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { validateBody } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
+import { redis } from '../redis/client.js';
+import { holdKey } from '../redis/holds.js';
 
 export const bookingsRouter = Router();
 
@@ -39,6 +41,17 @@ bookingsRouter.post(
     let client: PoolClient | undefined;
 
     try {
+      // The seat must be held by this user. Checking before pool.connect()
+      // means a rejected request never takes a database connection.
+      const owner = await redis.get(holdKey(eventId, seatId));
+      if (owner === null) {
+        res.status(409).json({ error: 'Hold expired or missing' });
+        return;
+      }
+      if (owner !== req.user!.id) {
+        res.status(409).json({ error: 'Seat is held by someone else' });
+        return;
+      }
       client = await pool.connect();
       await client.query('BEGIN');
 

@@ -1,9 +1,17 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { pool } from '../src/db/pool.js';
+import { redis } from '../src/redis/client.js';
+import { holdKey } from '../src/redis/holds.js';
+import { resetDatabase } from './helpers.js';
 
 describe('Day 10: booking history and atomic cancellation', () => {
+  // Day 11: start every test from a clean database AND a clean Redis db 1.
+  beforeEach(async () => {
+    await resetDatabase();
+  });
+
   async function signupUser(email: string) {
     const res = await request(app)
       .post('/api/auth/signup')
@@ -14,6 +22,16 @@ describe('Day 10: booking history and atomic cancellation', () => {
       user: res.body.user,
       cookie: res.headers['set-cookie'],
     };
+  }
+
+  // Day 11: booking now requires a hold. A plain SET (no NX) overwrites any
+  // old hold, which mirrors "the previous holder's hold is gone".
+  async function holdSeat(
+    user: { id: string | number },
+    eventId: number,
+    seatId: number,
+  ) {
+    await redis.set(holdKey(eventId, seatId), String(user.id), 'EX', 600);
   }
 
   async function seedEventWithSeats(seatCount = 3) {
@@ -47,18 +65,21 @@ describe('Day 10: booking history and atomic cancellation', () => {
     const bob = await signupUser('bob-day10@example.com');
     const { eventId, seats } = await seedEventWithSeats(3);
 
+    await holdSeat(alice.user, eventId, seats[0].id);
     const firstBooking = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
       .send({ eventId, seatId: seats[0].id })
       .expect(201);
 
+    await holdSeat(alice.user, eventId, seats[1].id);
     const secondBooking = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
       .send({ eventId, seatId: seats[1].id })
       .expect(201);
 
+    await holdSeat(bob.user, eventId, seats[2].id);
     await request(app)
       .post('/api/bookings')
       .set('Cookie', bob.cookie)
@@ -89,12 +110,14 @@ describe('Day 10: booking history and atomic cancellation', () => {
     const alice = await signupUser('alice-tie@example.com');
     const { eventId, seats } = await seedEventWithSeats(2);
 
+    await holdSeat(alice.user, eventId, seats[0].id);
     const b1 = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
       .send({ eventId, seatId: seats[0].id })
       .expect(201);
 
+    await holdSeat(alice.user, eventId, seats[1].id);
     const b2 = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
@@ -123,6 +146,7 @@ describe('Day 10: booking history and atomic cancellation', () => {
     const bob = await signupUser('bob-detail@example.com');
     const { eventId, seats } = await seedEventWithSeats(1);
 
+    await holdSeat(alice.user, eventId, seats[0].id);
     const created = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
@@ -155,6 +179,7 @@ describe('Day 10: booking history and atomic cancellation', () => {
     const bob = await signupUser('bob-rebook@example.com');
     const { eventId, seats } = await seedEventWithSeats(1);
 
+    await holdSeat(alice.user, eventId, seats[0].id);
     const created = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
@@ -186,7 +211,9 @@ describe('Day 10: booking history and atomic cancellation', () => {
       status: 'available',
     });
 
-    // Bob can now book the freed seat
+    // Bob holds the freed seat (overwrites Alice's leftover hold; Day 12
+    // makes a successful booking release its own hold), then books it
+    await holdSeat(bob.user, eventId, seats[0].id);
     const rebookRes = await request(app)
       .post('/api/bookings')
       .set('Cookie', bob.cookie)
@@ -201,6 +228,7 @@ describe('Day 10: booking history and atomic cancellation', () => {
     const bob = await signupUser('bob-intruder-cancel@example.com');
     const { eventId, seats } = await seedEventWithSeats(1);
 
+    await holdSeat(alice.user, eventId, seats[0].id);
     const created = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)
@@ -235,6 +263,7 @@ describe('Day 10: booking history and atomic cancellation', () => {
     const alice = await signupUser('alice-race-cancel@example.com');
     const { eventId, seats } = await seedEventWithSeats(1);
 
+    await holdSeat(alice.user, eventId, seats[0].id);
     const created = await request(app)
       .post('/api/bookings')
       .set('Cookie', alice.cookie)

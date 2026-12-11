@@ -1,0 +1,48 @@
+﻿
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mE:/Real Projects/LastSeat/lastseat/server[39m
+
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings: one holder submits 100 times at once[2m > [22mcreates exactly one booking[32m 277[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings/conditional: 100 users, one seat[2m > [22mlets exactly one user book it[32m 221[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings/any[2m > [22mgives 50 concurrent users 50 distinct seats[32m 138[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings/any[2m > [22mreturns 409 once seats run out (20 seats, 50 users)[32m 106[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings returns 401 without a cookie[32m 22[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/conditional returns 401 without a cookie[32m 19[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/any returns 401 without a cookie[32m 21[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings returns 409 without a hold, even for an unknown seat[32m 25[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/conditional returns 404 for an unknown seat[32m 26[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings returns 400 for a bad body[32m 25[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/conditional returns 400 for a bad body[32m 24[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22m/api/bookings/any returns 400 for a bad body[32m 28[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mlists only the authenticated user bookings ordered newest-first[32m 192[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mbreaks created_at ties deterministically using id DESC[32m 87[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mreturns 200 for booking owner, 404 for another user, and 400 for invalid id[32m 136[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mcancels a booking, releases the seat back to available, and allows re-booking[32m 143[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mreturns 404 when another user tries to cancel and leaves the booking confirmed[32m 130[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mserializes concurrent double-cancel requests to one 200 and one 409[32m 87[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mcreates holds with a TTL and the holder id[32m 74[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mrejects a second user for the same seat[32m 30[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mlets exactly one of 100 concurrent users hold a seat[32m 194[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mlets the same user re-hold without extending the TTL[32m 30[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mis all-or-nothing and leaves other users holds intact[32m 29[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mdoes not release my existing hold when a later seat fails[32m 29[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 409 for a booked seat and 404 for an unknown one, with no holds left[32m 24[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for an empty list[32m 19[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for five seats[32m 19[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for duplicate ids[32m 19[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for a non-numeric id[32m 19[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for a missing field[32m 20[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for a bad event id and 401 without a cookie[32m 22[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/bookings requires a hold[2m > [22mrejects a booking when there is no hold[32m 21[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/bookings requires a hold[2m > [22mrejects a booking when someone else holds the seat[32m 25[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/bookings requires a hold[2m > [22mbooks the seat when I hold it (hold, then book, end to end)[32m 29[2mms[22m[39m
+ [32m✓[39m tests/redis.smoke.test.ts[2m > [22mredis connection[2m > [22msupports SET NX EX: the second setter loses[32m 5[2mms[22m[39m
+ [32m✓[39m tests/redis.smoke.test.ts[2m > [22mredis connection[2m > [22mdoes not touch the dev database (db 0)[32m 2[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+[2m      Tests [22m [1m[32m36 passed[39m[22m[90m (36)[39m
+[2m   Start at [22m 16:25:21
+[2m   Duration [22m 4.56s[2m (tests 58%, import 27%, setup 12%, transform 2%)[22m
+
+[2m    Isolate [22m [33m4 workers spawned[39m[2m · ~121ms startup each (spawn + environment, per file)[22m
+[2m            [22m [2mat least ~362ms faster with [22m[33misolate: false[39m[2m — reuses workers across files instead of one per file[22m
+
