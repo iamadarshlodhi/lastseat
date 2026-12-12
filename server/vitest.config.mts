@@ -11,6 +11,7 @@ export default defineConfig({
       REDIS_URL: 'redis://localhost:6379/1', // database 1, separate from dev
       HOLD_TTL_SECONDS: '600',
       JWT_SECRET: 'test-secret-not-for-production',
+      RATE_LIMIT_DISABLED: 'true', // disable rate limiting for tests
     },
   },
 });

@@ -6,6 +6,8 @@ import { validateBody } from '../middleware/validate.js';
 import { requireAuth } from '../middleware/auth.js';
 import { redis } from '../redis/client.js';
 import { holdKey, releaseHoldIfOwner } from '../redis/holds.js';
+import { rateLimit } from '../middleware/rateLimit.js';
+const bookingsLimiter = rateLimit({ name: 'bookings', windowMs: 60_000, limit: 10, by: 'user' });
 
 export const bookingsRouter = Router();
 
@@ -36,6 +38,7 @@ function isSeatTakenError(err: unknown): boolean {
 bookingsRouter.post(
   '/',
   requireAuth,
+  bookingsLimiter,
   validateBody(createBookingSchema),
   async (req, res, next) => {
     const { eventId, seatId } = req.body as z.infer<typeof createBookingSchema>;

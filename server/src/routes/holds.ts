@@ -5,6 +5,9 @@ import { redis } from '../redis/client.js';
 import { holdKey, holdTtlSeconds, releaseHoldIfOwner } from '../redis/holds.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
+import { rateLimit } from '../middleware/rateLimit.js';
+
+const holdsLimiter = rateLimit({ name: 'holds', windowMs: 60_000, limit: 20, by: 'user' });
 
 // mergeParams lets this router see :eventId from the mount path in app.ts
 export const holdsRouter = Router({ mergeParams: true });
@@ -29,6 +32,7 @@ const createHoldsSchema = z.object({
 holdsRouter.post(
   '/',
   requireAuth,
+  holdsLimiter,
   validateParams(eventParamsSchema),
   validateBody(createHoldsSchema),
   async (req, res, next) => {

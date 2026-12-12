@@ -5,7 +5,10 @@ import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { validateBody } from '../middleware/validate.js';
 import { requireAuth, AuthUser } from '../middleware/auth.js';
+import { rateLimit } from '../middleware/rateLimit.js';
 
+const signupLimiter = rateLimit({ name: 'signup', windowMs: 60_000, limit: 10, by: 'ip' });
+const loginLimiter = rateLimit({ name: 'login', windowMs: 60_000, limit: 10, by: 'ip' });
 export const authRouter = Router();
 
 const signupSchema = z.object({
@@ -47,7 +50,7 @@ function setAuthCookie(res: Response, user: AuthUser): void {
   });
 }
 
-authRouter.post('/signup', validateBody(signupSchema), async (req, res, next) => {
+authRouter.post('/signup', signupLimiter, validateBody(signupSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body as z.infer<typeof signupSchema>;
     const passwordHash = await argon2.hash(password);
@@ -71,7 +74,7 @@ authRouter.post('/signup', validateBody(signupSchema), async (req, res, next) =>
   }
 });
 
-authRouter.post('/login', validateBody(loginSchema), async (req, res, next) => {
+authRouter.post('/login', loginLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body as z.infer<typeof loginSchema>;
 
