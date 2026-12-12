@@ -7,6 +7,8 @@ import { requireAuth } from '../middleware/auth.js';
 import { redis } from '../redis/client.js';
 import { holdKey, releaseHoldIfOwner } from '../redis/holds.js';
 import { rateLimit } from '../middleware/rateLimit.js';
+import { invalidateEvent } from '../redis/cache.js';
+
 const bookingsLimiter = rateLimit({ name: 'bookings', windowMs: 60_000, limit: 10, by: 'user' });
 
 export const bookingsRouter = Router();
@@ -14,10 +16,6 @@ export const bookingsRouter = Router();
 const createBookingSchema = z.object({
   eventId: z.number().int().positive(),
   seatId: z.number().int().positive(),
-});
-
-const bookAnySeatSchema = z.object({
-  eventId: z.number().int().positive(),
 });
 
 const listBookingsQuerySchema = z.object({
@@ -109,7 +107,7 @@ bookingsRouter.post(
       // Best effort: the booking already succeeded, so a Redis hiccup here must
       // not fail the request. If this fails, the hold's TTL cleans it up anyway.
       await releaseHoldIfOwner(eventId, seatId, userId).catch(() => {});
-
+      await invalidateEvent(eventId);
       res.status(201).json({ booking: rows[0] });
     } catch (err) {
       if (client) {
@@ -118,122 +116,6 @@ bookingsRouter.post(
       if (isSeatTakenError(err)) {
         res.status(409).json({ error: 'Seat is already booked' });
         return;
-      }
-      next(err);
-    } finally {
-      client?.release();
-    }
-  },
-);
-
-// Approach 2: one conditional UPDATE does the check and the write together.
-bookingsRouter.post(
-  '/conditional',
-  requireAuth,
-  validateBody(createBookingSchema),
-  async (req, res, next) => {
-    const { eventId, seatId } = req.body as z.infer<typeof createBookingSchema>;
-    let client: PoolClient | undefined;
-
-    try {
-      client = await pool.connect();
-      await client.query('BEGIN');
-
-      const updated = await client.query(
-        `UPDATE seats SET status = 'booked'
-         WHERE id = $1 AND event_id = $2 AND status = 'available'
-         RETURNING id`,
-        [seatId, eventId],
-      );
-
-      if (updated.rowCount === 0) {
-        // 0 rows means "no such seat" or "already booked". Find out which.
-        const exists = await client.query(
-          'SELECT 1 FROM seats WHERE id = $1 AND event_id = $2',
-          [seatId, eventId],
-        );
-        await client.query('ROLLBACK');
-        if (exists.rowCount === 0) {
-          res.status(404).json({ error: 'Seat not found for this event' });
-        } else {
-          res.status(409).json({ error: 'Seat is already booked' });
-        }
-        return;
-      }
-
-      const { rows } = await client.query(
-        `INSERT INTO bookings (user_id, event_id, seat_id)
-         VALUES ($1, $2, $3)
-         RETURNING id, user_id, event_id, seat_id, status, created_at`,
-        [req.user!.id, eventId, seatId],
-      );
-
-      await client.query('COMMIT');
-      res.status(201).json({ booking: rows[0] });
-    } catch (err) {
-      if (client) {
-        await client.query('ROLLBACK').catch(() => {});
-      }
-      if (isSeatTakenError(err)) {
-        res.status(409).json({ error: 'Seat is already booked' });
-        return;
-      }
-      next(err);
-    } finally {
-      client?.release();
-    }
-  },
-);
-
-// Approach 3: pick any free seat; SKIP LOCKED passes over seats other
-// requests are already taking, so callers never wait on each other.
-bookingsRouter.post(
-  '/any',
-  requireAuth,
-  validateBody(bookAnySeatSchema),
-  async (req, res, next) => {
-    const { eventId } = req.body as z.infer<typeof bookAnySeatSchema>;
-    let client: PoolClient | undefined;
-
-    try {
-      client = await pool.connect();
-      await client.query('BEGIN');
-
-      const seatResult = await client.query<{ id: string; label: string }>(
-        `SELECT id, label FROM seats
-         WHERE event_id = $1 AND status = 'available'
-         ORDER BY id
-         LIMIT 1
-         FOR UPDATE SKIP LOCKED`,
-        [eventId],
-      );
-
-      const seat = seatResult.rows[0];
-      if (!seat) {
-        await client.query('ROLLBACK');
-        res.status(409).json({ error: 'No seats available' });
-        return;
-      }
-
-      await client.query("UPDATE seats SET status = 'booked' WHERE id = $1", [
-        seat.id,
-      ]);
-
-      const { rows } = await client.query(
-        `INSERT INTO bookings (user_id, event_id, seat_id)
-         VALUES ($1, $2, $3)
-         RETURNING id, user_id, event_id, seat_id, status, created_at`,
-        [req.user!.id, eventId, seat.id],
-      );
-
-      await client.query('COMMIT');
-      res.status(201).json({
-        booking: rows[0],
-        seat: { id: seat.id, label: seat.label },
-      });
-    } catch (err) {
-      if (client) {
-        await client.query('ROLLBACK').catch(() => {});
       }
       next(err);
     } finally {
@@ -379,6 +261,7 @@ bookingsRouter.post('/:id/cancel', requireAuth, async (req, res, next) => {
     );
 
     await client.query('COMMIT');
+    await invalidateEvent(booking.event_id);
     res.status(200).json({ booking: rows[0] });
   } catch (err) {
     if (client) {

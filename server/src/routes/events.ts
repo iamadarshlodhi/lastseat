@@ -4,6 +4,7 @@ import { pool } from '../db/pool.js';
 import { validateParams } from '../middleware/validate.js';
 import { redis } from '../redis/client.js';
 import { holdKey } from '../redis/holds.js';
+import { getOrSet, cacheKeys } from '../redis/cache.js';
 
 export const eventsRouter = Router();
 
@@ -13,12 +14,15 @@ const eventIdSchema = z.object({
 
 eventsRouter.get('/', async (_req, res, next) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT id, name, venue, starts_at, sale_opens_at, total_seats, created_at
-       FROM events
-       ORDER BY starts_at ASC`,
-    );
-    res.json({ events: rows });
+    const events = await getOrSet(cacheKeys.eventList(), 60, async () => {
+      const { rows } = await pool.query(
+        `SELECT id, name, venue, starts_at, sale_opens_at, total_seats, created_at
+         FROM events
+         ORDER BY starts_at ASC`,
+      );
+      return rows;
+    });
+    res.json({ events });
   } catch (err) {
     next(err);
   }
@@ -26,29 +30,34 @@ eventsRouter.get('/', async (_req, res, next) => {
 
 eventsRouter.get('/:id', validateParams(eventIdSchema), async (req, res, next) => {
   try {
-    const { rows } = await pool.query(
-      `SELECT
-         e.id,
-         e.name,
-         e.venue,
-         e.starts_at,
-         e.sale_opens_at,
-         e.total_seats,
-         e.created_at,
-         COUNT(s.id) FILTER (WHERE s.status = 'available')::int AS available_seats
-       FROM events e
-       LEFT JOIN seats s ON s.event_id = e.id
-       WHERE e.id = $1
-       GROUP BY e.id`,
-      [req.params.id],
-    );
+    const eventId = Number(req.params.id); // '01' and '1' must share one cache key
 
-    if (rows.length === 0) {
+    const event = await getOrSet(cacheKeys.event(eventId), 30, async () => {
+      const { rows } = await pool.query(
+        `SELECT
+           e.id,
+           e.name,
+           e.venue,
+           e.starts_at,
+           e.sale_opens_at,
+           e.total_seats,
+           e.created_at,
+           COUNT(s.id) FILTER (WHERE s.status = 'available')::int AS available_seats
+         FROM events e
+         LEFT JOIN seats s ON s.event_id = e.id
+         WHERE e.id = $1
+         GROUP BY e.id`,
+        [eventId],
+      );
+      return rows[0] ?? null; // null is never cached, so a missing event always asks the database
+    });
+
+    if (!event) {
       res.status(404).json({ error: 'Event not found' });
       return;
     }
 
-    res.json({ event: rows[0] });
+    res.json({ event });
   } catch (err) {
     next(err);
   }

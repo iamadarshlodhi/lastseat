@@ -1,0 +1,86 @@
+﻿
+[1m[30m[46m RUN [49m[39m[22m [36mv5.1.2 [39m[90mE:/Real Projects/LastSeat/lastseat/server[39m
+
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mlists only the authenticated user bookings ordered newest-first[33m 409[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mbreaks created_at ties deterministically using id DESC[32m 171[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mreturns 200 for booking owner, 404 for another user, and 400 for invalid id[32m 231[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mcancels a booking, releases the seat back to available, and allows re-booking[32m 266[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mreturns 404 when another user tries to cancel and leaves the booking confirmed[33m 401[2mms[22m[39m
+ [32m✓[39m tests/bookings.test.ts[2m > [22mDay 10: booking history and atomic cancellation[2m > [22mserializes concurrent double-cancel requests to one 200 and one 409[32m 214[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mslidingWindow[2m > [22mallows up to the limit, then denies with a retry time[32m 10[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mslidingWindow[2m > [22mlets requests through again once the window has slid past[33m 370[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mslidingWindow[2m > [22mis atomic: 100 concurrent calls allow exactly 10[32m 20[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mslidingWindow[2m > [22mkeeps a separate counter per key[32m 13[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mslidingWindow[2m > [22msets an expiry so idle keys clean themselves up[32m 6[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mrate limit middleware through the app[2m > [22mrejects the 11th login attempt from one IP with 429 and Retry-After[32m 298[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mrate limit middleware through the app[2m > [22mreports RateLimit-Remaining going down by one per request[32m 98[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mrate limit middleware through the app[2m > [22mlimits holds per user: A gets 429 on the 21st, B is unaffected[33m 372[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mrate limit middleware through the app[2m > [22mlimits bookings per user: 429 on the 11th attempt[32m 198[2mms[22m[39m
+[90mstderr[2m | tests/rateLimit.test.ts[2m > [22m[2mrate limit middleware through the app[2m > [22m[2mfails open: if Redis errors, the request still goes through
+[22m[39mrate limiter unavailable (login): Command timed out
+
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mrate limit middleware through the app[2m > [22mdoes nothing when RATE_LIMIT_DISABLED is true[32m 127[2mms[22m[39m
+ [32m✓[39m tests/rateLimit.test.ts[2m > [22mrate limit middleware through the app[2m > [22mfails open: if Redis errors, the request still goes through[32m 57[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mDELETE /api/events/:eventId/holds/:seatId[2m > [22mreleases my hold, and then another user can hold the seat[32m 175[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mDELETE /api/events/:eventId/holds/:seatId[2m > [22mis idempotent: releasing a missing hold returns 204[32m 42[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mDELETE /api/events/:eventId/holds/:seatId[2m > [22mrefuses to release someone elses hold and leaves it intact[32m 52[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mDELETE /api/events/:eventId/holds/:seatId[2m > [22mlate release does not delete the new holder hold (the Lua script matters)[33m 339[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mDELETE /api/events/:eventId/holds/:seatId[2m > [22mreturns 400 for a bad seat id and 401 without a cookie[32m 90[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mbooking with holds: expiry and cleanup[2m > [22mrejects a booking after the hold has expired[33m 332[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mbooking with holds: expiry and cleanup[2m > [22mrejects a hold that is about to expire and leaves the seat available[32m 105[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mbooking with holds: expiry and cleanup[2m > [22mdeletes my hold after a successful booking[32m 86[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mGET /api/events/:eventId/seats shows holds[2m > [22mmarks held, booked and available seats without exposing the holder[32m 105[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mRedis failure[2m > [22mreturns 503 for holds and leaves no keys behind[32m 58[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mRedis failure[2m > [22mreturns 503 for booking when the hold check cannot reach Redis[32m 47[2mms[22m[39m
+ [32m✓[39m tests/holds.edge.test.ts[2m > [22mRedis failure[2m > [22mstill serves the seat map from the database when Redis fails[32m 65[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings: one holder submits 100 times at once[2m > [22mcreates exactly one booking[33m 677[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mPOST /api/bookings: 100 users, one seat, one holder[2m > [22mlets only the holder book it[33m 639[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22mreturns 401 without a cookie[32m 44[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22mreturns 409 without a hold, even for an unknown seat[32m 52[2mms[22m[39m
+ [32m✓[39m tests/bookings.concurrency.test.ts[2m > [22mrequest validation[2m > [22mreturns 400 for a bad body[32m 50[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mcreates holds with a TTL and the holder id[32m 198[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mrejects a second user for the same seat[32m 71[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mlets exactly one of 100 concurrent users hold a seat[33m 424[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mlets the same user re-hold without extending the TTL[32m 64[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mis all-or-nothing and leaves other users holds intact[32m 62[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mdoes not release my existing hold when a later seat fails[32m 71[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 409 for a booked seat and 404 for an unknown one, with no holds left[32m 49[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for an empty list[32m 32[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for five seats[32m 33[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for duplicate ids[32m 33[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for a non-numeric id[32m 32[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for a missing field[32m 32[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/events/:eventId/holds[2m > [22mreturns 400 for a bad event id and 401 without a cookie[32m 33[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/bookings requires a hold[2m > [22mrejects a booking when there is no hold[32m 35[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/bookings requires a hold[2m > [22mrejects a booking when someone else holds the seat[32m 39[2mms[22m[39m
+ [32m✓[39m tests/holds.test.ts[2m > [22mPOST /api/bookings requires a hold[2m > [22mbooks the seat when I hold it (hold, then book, end to end)[32m 47[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mgetOrSet[2m > [22mloads once, then serves from the cache with a TTL[32m 20[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mgetOrSet[2m > [22mnever caches a null result[32m 15[2mms[22m[39m
+[90mstderr[2m | tests/cache.test.ts[2m > [22m[2mgetOrSet[2m > [22m[2mfalls back to the loader when Redis reads fail
+[22m[39mcache read failed (cache:test:down): Command timed out
+
+ [32m✓[39m tests/cache.test.ts[2m > [22mgetOrSet[2m > [22mstampede: 50 concurrent misses run the loader exactly once[32m 272[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mgetOrSet[2m > [22mreleases the lock when the loader throws, and passes the error on[32m 21[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mgetOrSet[2m > [22mfalls back to the loader when Redis reads fail[32m 5[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22mcaches the event detail and the event list[32m 144[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22mserves the cached count until something invalidates it[32m 56[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22ma booking clears the cached count[32m 158[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22ma cancellation clears the cached count[32m 98[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22mdoes not cache a missing event[32m 45[2mms[22m[39m
+[90mstderr[2m | tests/cache.test.ts[2m > [22m[2mevent endpoints use the cache[2m > [22m[2mstill answers from the database when the cache is unavailable
+[22m[39mcache read failed (cache:event:1): Command timed out
+
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22muses one cache key for /events/1 and /events/01[32m 76[2mms[22m[39m
+ [32m✓[39m tests/cache.test.ts[2m > [22mevent endpoints use the cache[2m > [22mstill answers from the database when the cache is unavailable[32m 39[2mms[22m[39m
+ [32m✓[39m tests/redis.smoke.test.ts[2m > [22mredis connection[2m > [22msupports SET NX EX: the second setter loses[32m 24[2mms[22m[39m
+ [32m✓[39m tests/redis.smoke.test.ts[2m > [22mredis connection[2m > [22mdoes not touch the dev database (db 0)[32m 7[2mms[22m[39m
+
+[2m Test Files [22m [1m[32m7 passed[39m[22m[90m (7)[39m
+[2m      Tests [22m [1m[32m64 passed[39m[22m[90m (64)[39m
+[2m   Start at [22m 22:10:00
+[2m   Duration [22m 17.77s[2m (tests 53%, import 32%, setup 11%, transform 2%)[22m
+
+[2m     Import [22m [33m32 modules were evaluated 106 times[39m[2m · 5.16s total, 32% of tracked time[22m
+[2m            [22m [2m~3.60s faster with [22m[33misolate: false[39m[2m — shared modules are evaluated once per worker instead of once per file[22m
+[2m            [22m [2mlearn more: https://vitest.dev/guide/improving-performance#test-isolation[22m
+
