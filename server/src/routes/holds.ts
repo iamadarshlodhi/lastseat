@@ -2,10 +2,17 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { pool } from '../db/pool.js';
 import { redis } from '../redis/client.js';
-import { holdKey, holdTtlSeconds, releaseHoldIfOwner } from '../redis/holds.js';
 import { requireAuth } from '../middleware/auth.js';
 import { validateBody, validateParams } from '../middleware/validate.js';
 import { rateLimit } from '../middleware/rateLimit.js';
+import {
+  holdKey,
+  holdMember,
+  holdTtlSeconds,
+  releaseHoldIfOwner,
+  userHoldsKey,
+  maxActiveHolds
+} from '../redis/holds.js';
 
 const holdsLimiter = rateLimit({ name: 'holds', windowMs: 60_000, limit: 20, by: 'user' });
 
@@ -60,6 +67,21 @@ holdsRouter.post(
         return;
       }
 
+      // 1b. Cap how many seats one user can hold at once, so nobody hoards the map.
+      // Seats I already hold don't count again, so re-holding stays allowed.
+      const activeNow = new Set(
+        await redis.zrangebyscore(userHoldsKey(userId), Date.now(), '+inf'),
+      );
+      const newSeats = seatIds.filter(
+        (seatId) => !activeNow.has(holdMember(eventId, seatId)),
+      );
+      if (activeNow.size + newSeats.length > maxActiveHolds()) {
+        res.status(409).json({
+          error: `You can hold at most ${maxActiveHolds()} seats at a time`,
+        });
+        return;
+      }
+      
       // 2. Acquire each seat in Redis: SET NX is atomic, the loser gets null.
       const keys: string[] = [];
       let conflict = false;
@@ -90,10 +112,26 @@ holdsRouter.post(
 
       // 3. Report the real remaining time for each hold.
       const pttls = await Promise.all(keys.map((key) => redis.pttl(key)));
+      const now = Date.now();
       const holds = seatIds.map((seatId, i) => ({
         seatId,
-        expiresAt: new Date(Date.now() + Math.max(pttls[i], 0)).toISOString(),
+        expiresAt: new Date(now + Math.max(pttls[i], 0)).toISOString(),
       }));
+
+      // 4. Record them in my own index so GET /api/holds/me can list them.
+      const indexKey = userHoldsKey(userId);
+      const entries = seatIds.flatMap((seatId, i) => [
+        now + Math.max(pttls[i], 0),
+        holdMember(eventId, seatId),
+      ]);
+      const indexed = await redis
+        .multi()
+        .zadd(indexKey, ...entries)
+        .pexpire(indexKey, ttl * 1000 + 60_000)
+        .exec();
+      if (!indexed || indexed.some(([err]) => err)) {
+        throw new Error('Connection is closed'); // the catch below undoes this request's holds
+      }
 
       res.status(201).json({ holds });
     } catch (err) {

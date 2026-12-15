@@ -6,6 +6,7 @@ import Placeholder from './pages/Placeholder'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import EventsPage from './pages/EventsPage'
+import EventPage from './pages/EventPage'
 
 export const router = createBrowserRouter([
   {
@@ -15,7 +16,7 @@ export const router = createBrowserRouter([
       { path: '/login', element: <LoginPage /> },
       { path: '/signup', element: <SignupPage /> },
       // Anyone can look at an event; actions on it will ask you to log in.
-      { path: '/events/:id', element: <Placeholder title="Event" /> },
+      { path: '/events/:id', element: <EventPage /> },
       {
         element: <ProtectedRoute />,
         children: [

@@ -6,6 +6,7 @@ import { eventsRouter } from './routes/events.js';
 import { bookingsRouter } from './routes/bookings.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { holdsRouter } from './routes/holds.js';
+import { myHoldsRouter } from './routes/myHolds.js';
 
 export const app = express();
 
@@ -25,5 +26,6 @@ app.use('/api/auth', authRouter);
 app.use('/api/events/:eventId/holds', holdsRouter);
 app.use('/api/events', eventsRouter);
 app.use('/api/bookings', bookingsRouter);
+app.use('/api/holds', myHoldsRouter);
 
 app.use(errorHandler);
