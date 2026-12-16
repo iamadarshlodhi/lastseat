@@ -2,11 +2,12 @@ import { createBrowserRouter } from 'react-router'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
 import NotFound from './pages/NotFound'
-import Placeholder from './pages/Placeholder'
 import LoginPage from './pages/LoginPage'
 import SignupPage from './pages/SignupPage'
 import EventsPage from './pages/EventsPage'
 import EventPage from './pages/EventPage'
+import BookingsPage from './pages/BookingsPage'
+import BookingDetailPage from './pages/BookingDetailPage'
 
 export const router = createBrowserRouter([
   {
@@ -20,8 +21,8 @@ export const router = createBrowserRouter([
       {
         element: <ProtectedRoute />,
         children: [
-          { path: '/bookings', element: <Placeholder title="My bookings" /> },
-          { path: '/bookings/:id', element: <Placeholder title="Booking" /> },
+          { path: '/bookings', element: <BookingsPage /> },
+          { path: '/bookings/:id', element: <BookingDetailPage /> },
         ],
       },
       { path: '*', element: <NotFound /> },

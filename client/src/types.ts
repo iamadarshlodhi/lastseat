@@ -47,3 +47,16 @@ export type HeldSeat = {
   label: string
   expiresAt: string
 }
+
+// A booking as returned by GET /bookings and GET /bookings/:id.
+export type BookingDetail = {
+  id: string
+  status: 'confirmed' | 'cancelled'
+  created_at: string
+  event_id: string
+  event_name: string
+  venue: string
+  starts_at: string
+  seat_id: string
+  seat_label: string
+}
