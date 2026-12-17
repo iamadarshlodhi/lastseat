@@ -7,8 +7,23 @@ import { bookingsRouter } from './routes/bookings.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { holdsRouter } from './routes/holds.js';
 import { myHoldsRouter } from './routes/myHolds.js';
+import os from 'node:os';
 
 export const app = express();
+
+// Behind Nginx, req.ip must be the real client address, not Nginx's.
+// TRUST_PROXY=1 means "trust exactly one proxy in front of me". Unset locally.
+const trustProxy = process.env.TRUST_PROXY;
+if (trustProxy) {
+  app.set('trust proxy', /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+}
+
+// Says which instance answered. Each container's hostname is unique.
+const instanceId = process.env.INSTANCE_ID || os.hostname();
+app.use((_req, res, next) => {
+  res.setHeader('X-Instance-Id', instanceId);
+  next();
+});
 
 app.use(express.json());
 app.use(cookieParser());

@@ -39,6 +39,8 @@ services:
 
   server:
     build: ./server
+    deploy:
+      replicas: 3
     environment:
       PORT: "3000"
       DATABASE_URL: postgres://lastseat:lastseat@postgres:5432/lastseat
@@ -47,6 +49,7 @@ services:
       MAX_ACTIVE_HOLDS: "8"
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
       RATE_LIMIT_DISABLED: "false"
+      TRUST_PROXY: "1"
     depends_on:
       migrate:
         condition: service_completed_successfully
