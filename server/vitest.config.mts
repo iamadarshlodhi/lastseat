@@ -12,6 +12,8 @@ export default defineConfig({
       HOLD_TTL_SECONDS: '600',
       JWT_SECRET: 'test-secret-not-for-production',
       RATE_LIMIT_DISABLED: 'true', // disable rate limiting for tests
+      SMTP_HOST: 'localhost',
+      SMTP_PORT: '1025',
     },
   },
 });
