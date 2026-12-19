@@ -13,7 +13,7 @@ async function seed() {
 
     if (reset) {
       await client.query(
-        'TRUNCATE bookings, seats, events, users RESTART IDENTITY CASCADE',
+        'TRUNCATE bookings, seats, events, users, outbox RESTART IDENTITY CASCADE',
       );
       console.log('reset: all data cleared');
     }

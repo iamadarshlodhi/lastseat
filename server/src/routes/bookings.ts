@@ -8,7 +8,6 @@ import { redis } from '../redis/client.js';
 import { holdKey, releaseHoldIfOwner } from '../redis/holds.js';
 import { rateLimit } from '../middleware/rateLimit.js';
 import { invalidateEvent } from '../redis/cache.js';
-import { enqueueBookingConfirmation } from '../queue/emailQueue.js';
 
 const bookingsLimiter = rateLimit({ name: 'bookings', windowMs: 60_000, limit: 10, by: 'user' });
 
@@ -103,18 +102,19 @@ bookingsRouter.post(
         [userId, eventId, seatId],
       );
 
+      // Same transaction as the booking: either both are saved or neither is.
+      // The worker's relay turns this row into a queued email job.
+      await client.query(
+        `INSERT INTO outbox (type, payload) VALUES ('booking-confirmed', $1)`,
+        [JSON.stringify({ bookingId: String(rows[0].id) })],
+      );
+
       await client.query('COMMIT');
 
       // Best effort: the booking already succeeded, so a Redis hiccup here must
       // not fail the request. If this fails, the hold's TTL cleans it up anyway.
       await releaseHoldIfOwner(eventId, seatId, userId).catch(() => {});
       await invalidateEvent(eventId);
-
-      // Best effort for now: the booking is already saved, so a queue problem
-      // must not fail the request. Session 7 (the outbox) closes this gap properly.
-      await enqueueBookingConfirmation(rows[0].id).catch((err) => {
-        console.error(`could not queue confirmation for booking ${rows[0].id}:`, err.message);
-      });
 
       res.status(201).json({ booking: rows[0] });
     } catch (err) {

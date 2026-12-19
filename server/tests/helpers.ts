@@ -5,7 +5,7 @@ import { redis } from '../src/redis/client';
 // Wipes everything and creates one event with `seatCount` seats (ids 1..n).
 export async function resetDatabase(seatCount = 500): Promise<{ eventId: number }> {
   await pool.query(
-    'TRUNCATE bookings, seats, events, users RESTART IDENTITY CASCADE',
+    'TRUNCATE bookings, seats, events, users, outbox RESTART IDENTITY CASCADE',
   );
   await redis.flushdb();
   const { rows } = await pool.query<{ id: string }>(
