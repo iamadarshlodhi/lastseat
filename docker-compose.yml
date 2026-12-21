@@ -51,7 +51,7 @@ services:
       HOLD_TTL_SECONDS: "600"
       MAX_ACTIVE_HOLDS: "8"
       JWT_SECRET: ${JWT_SECRET:-dev-only-secret-change-me}
-      RATE_LIMIT_DISABLED: "false"
+      RATE_LIMIT_DISABLED: ${RATE_LIMIT_DISABLED:-false}
       TRUST_PROXY: "1"
     depends_on:
       migrate:

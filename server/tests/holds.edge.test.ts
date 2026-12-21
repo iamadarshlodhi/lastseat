@@ -131,7 +131,7 @@ describe('GET /api/events/:eventId/seats shows holds', () => {
 
 describe('Redis failure', () => {
   it('returns 503 for holds and leaves no keys behind', async () => {
-    vi.spyOn(redis, 'set').mockRejectedValue(new Error('Command timed out'));
+    vi.spyOn(redis, 'eval').mockRejectedValue(new Error('Command timed out'));
 
     const res = await hold(a, [1]);
     expect(res.status).toBe(503);
