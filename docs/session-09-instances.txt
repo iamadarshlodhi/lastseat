@@ -1,0 +1,19 @@
+﻿Hold storm, 200 users, 30s per run. Runs alternate between server counts.
+
+--- every run ---
+Run Servers ReqPerSec P50ms P95ms Maxms FailedPct
+--- ------- --------- ----- ----- ----- ---------
+  1       1       448   409   533   775         0
+  2       3       379   216   769  2770         0
+  3       1       313   551   837  1010         0
+  4       3       317   161  1000  3120         0
+
+
+--- average per server count ---
+Servers ReqPerSec P50ms P95ms Maxms
+------- --------- ----- ----- -----
+1             380   480   685   892
+3             348   188   884  2945
+
+
+
