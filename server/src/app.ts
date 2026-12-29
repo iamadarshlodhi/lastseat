@@ -8,6 +8,7 @@ import { errorHandler } from './middleware/errorHandler.js';
 import { holdsRouter } from './routes/holds.js';
 import { myHoldsRouter } from './routes/myHolds.js';
 import os from 'node:os';
+import helmet from 'helmet';
 
 export const app = express();
 
@@ -24,6 +25,8 @@ app.use((_req, res, next) => {
   res.setHeader('X-Instance-Id', instanceId);
   next();
 });
+
+app.use(helmet());
 
 app.use(express.json());
 app.use(cookieParser());

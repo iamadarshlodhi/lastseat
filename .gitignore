@@ -2,3 +2,4 @@ node_modules
 dist
 .env
 load/k6/users.json
+.env.prod

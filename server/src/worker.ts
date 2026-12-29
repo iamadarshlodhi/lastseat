@@ -4,6 +4,10 @@ import { EMAIL_QUEUE, closeEmailQueue, workerConnection } from './queue/emailQue
 import { sendBookingConfirmation } from './queue/sendConfirmation.js';
 import { relayOutbox } from './queue/outboxRelay.js';
 import { pool } from './db/pool.js';
+import { checkConfig } from './config.js';
+
+// The worker sends email and reads the database, but never signs logins.
+checkConfig({ needsJwt: false });
 
 const RELAY_INTERVAL_MS = 1000;
 const RELAY_BATCH = 20;
